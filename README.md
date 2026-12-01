@@ -6,9 +6,10 @@ Texas Hold'em with classes, familiars and items that bend the rules. Burn a boar
 
 ## Playing with friends
 
-1. The host opens the page on a laptop, picks a class and clicks **Host a table**.
-2. Everyone else opens the same link, enters the four-letter table code and joins.
-3. The host can add bots to fill empty seats, then presses **Start game**.
+1. The host opens the page, scrolls to **Host a table for friends** and clicks **Host a table**.
+2. The host presses **Copy invite link** and pastes it in the group chat. (Or just reads out the four-letter code.)
+3. Everyone else opens the link, types their name and presses **Join table**. Without the link: open the page, type your name and the code in the box at the top, press **Join table**.
+4. The host can add bots to fill empty seats, then presses **Start game**.
 
 The host's browser runs the game, so the host keeps the tab open. If someone drops out or refreshes, their seat sits out hands (keeping chips, familiars and items) until they rejoin with the same code. Browsers connect directly to each other (via PeerJS); hole cards are encrypted per player, so nobody can read another player's hand from the network traffic.
 
