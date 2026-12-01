@@ -350,7 +350,7 @@ function fx(o){G.fxN++;G.fx.push({id:G.fxN,...o});if(G.fx.length>8)G.fx.shift();
 function peek(s,o){G.pid++;s.peeks.push({id:G.pid,...o})}
 const tagH=(s,c,t)=>{if(c)s.htag[c]=t};
 function log(s){G.log.push(s);if(G.log.length>16)G.log.shift()}
-function newGame(code,online){G={v:(G?G.v:0)+1,phase:'lobby',hand:0,dealer:-1,sb:10,bb:20,board:[],deck:[],cur:0,minR:20,turn:-1,seats:[],log:[],deadline:0,mk:{},ready:{},res:null,code,online,mkN:0,mkFree:0,reveal:false,fx:[],fxN:G?G.fxN:0,pid:G?G.pid:0};for(const k in H)delete H[k]}
+function newGame(code,online){G={v:(G?G.v:0)+1,phase:'lobby',hand:0,dealer:-1,sb:10,bb:20,board:[],deck:[],cur:0,minR:20,turn:-1,seats:[],log:[],deadline:0,mk:{},ready:{},res:null,code,online,mkN:0,mkFree:0,reveal:false,fx:[],fxN:G?G.fxN:0,pid:G?G.pid:0,tk:G?G.tk+1:1};for(const k in H)delete H[k]}
 function addSeat(o){if(G.seats.length>=6||G.phase!=='lobby')return -1;
   G.seats.push({n:String(o.n||'Player').slice(0,14),k:CLASSES[o.k]?o.k:'sharp',c:1000,pets:[],items:[],cd:0,hole:[],f:false,a:false,b:0,t:0,acted:false,boost:0,
     bot:!!o.bot,pers:o.bot?(PERS[o.pers]?o.pers:Object.keys(PERS)[Math.random()*5|0]):null,peer:o.peer||null,jid:o.jid||null,out:false,ack:0,peeks:[],nx:[],won:0,hn:'',dc:false,htag:{},pxp:{}});return G.seats.length-1}
@@ -373,7 +373,7 @@ const nm=c=>(c[0]==='T'?'10':c[0])+({s:'♠',h:'♥',d:'♦',c:'♣'})[c[1]];
 
 function startGame(){if(G.seats.length<2)return;G.phase='market';openMarket(true)}
 function openMarket(free){
-  G.phase='market';G.mk={};G.ready={};G.mkFree=free?1:0;if(!free)G.mkN++;
+  G.phase='market';G.mk={};G.ready={};G.mkFree=free?1:0;nextTk();if(!free)G.mkN++;
   const f=1+0.25*Math.max(0,G.mkN-1),pr=p=>Math.round(p*f/5)*5;
   H.opening=1;for(const i of live()){const s=G.seats[i];let o;
     if(free)o=shuffle(Object.keys(PETS)).slice(0,3).map(k=>[k,0,0]);
@@ -417,7 +417,8 @@ function startHand(){
   if(G.turn<0||roundDone())return endStreet();
   setDeadline();
 }
-function setDeadline(){const s=G.seats[G.turn];G.deadline=G.online&&G.turn>=0&&!s.bot?Date.now()+(s.dc?12000:45000):0;H.botAt=0}
+const nextTk=()=>{G.tk=(G.tk||0)+1};
+function setDeadline(){nextTk();const s=G.seats[G.turn];G.deadline=G.online&&G.turn>=0&&!s.bot?Date.now()+(s.dc?12000:45000):0;H.botAt=0}
 /* a player's connection dropped (away) or came back: they keep their seat, chips, items and familiars.
    Away players sit out: on their turn they get a short grace period, then check or fold; they are not dealt in until back. */
 function setAway(i,away,grace=12000){const s=G.seats[i];if(!s||!!s.dc===!!away)return;s.dc=!!away;
@@ -463,7 +464,7 @@ function afterAction(){
   G.turn=nextFrom(G.turn,canActI);setDeadline();
 }
 function endStreet(){
-  for(const s of G.seats){s.b=0;s.acted=false;s.rs=0}G.cur=0;G.minR=G.bb;G.turn=-1;G.deadline=0;
+  for(const s of G.seats){s.b=0;s.acted=false;s.rs=0}G.cur=0;G.minR=G.bb;G.turn=-1;G.deadline=0;nextTk();
   if(G.board.length>=5)return showdown();
   const run=canAct().length<=1;
   dealStreet();
@@ -539,7 +540,7 @@ function showdown(){
   endHand();
 }
 function endHand(){
-  G.turn=-1;G.deadline=0;H.runAt=0;for(const s of G.seats){s.t=0;s.b=0}
+  G.turn=-1;G.deadline=0;H.runAt=0;nextTk();for(const s of G.seats){s.t=0;s.b=0}
   G.seats.forEach((s,i)=>{if(s.won>0&&!s.out)gainXP(i)});
   for(const s of G.seats){if(s.out||s.c>0)continue;
     const p=s.pets.indexOf('phoenix');
@@ -700,7 +701,7 @@ function hostTick(){if(!G)return;const now=Date.now();let ch=false;
 function pubState(){const show=G.reveal||G.phase==='show';
   return{v:G.v,ph:G.phase,h:G.hand,d:G.dealer,sb:G.sb,bb:G.bb,bd:G.board,cur:G.cur,mr:G.minR,tu:G.turn,
     dl:G.deadline?Math.max(0,G.deadline-Date.now()):0,nx:H.nextAt?Math.max(0,H.nextAt-Date.now()):0,
-    lg:G.log.slice(-8),fx:G.fx.slice(-6),res:G.res,mk:G.phase==='market'?G.mk:null,rd:G.ready,mf:G.mkFree,code:G.code,on:G.online?1:0,win:G.winner??-1,
+    tk:G.tk,lg:G.log.slice(-8),fx:G.fx.slice(-6),res:G.res,mk:G.phase==='market'?G.mk:null,rd:G.ready,mf:G.mkFree,code:G.code,on:G.online?1:0,win:G.winner??-1,
     st:G.seats.map(s=>({n:s.n,k:s.k,c:s.c,p:s.pets,px:s.pets.map(k=>s.pxp[k]||0),i:s.items,cd:s.cd,au:s.au||0,f:s.f?1:0,a:s.a?1:0,b:s.b,t:s.t,bo:s.boost,bt:s.bot?1:0,ps:s.bot&&!s.dc?s.pers||'shark':'',o:s.out?1:0,dc:s.dc?1:0,
       ak:s.ack,pe:s.peer,sh:show&&!s.f&&!s.out?s.hole:null,hn:s.hn,w:s.won,nh:s.hole.length}))}}
 function privOf(i){const s=G.seats[i];const kn=p=>{const t=G.seats[p.s];if(!t||p.s===i)return[];const c=p.m==='holds'?p.c:(p.m==='got'||p.m==='gave'||p.m==='lost')?(p.x||[]):[];return c.filter(x=>t.hole.includes(x))};
@@ -821,7 +822,7 @@ window.addEventListener('pagehide',()=>saveHost(true));
 function localChanged(){VIEW={pub:pubState(),priv:privOf(ME)};setTimers();render();handleFx(VIEW.pub.fx);handleReveal();handleWin();if(MODE==='host'){broadcast();saveHost();
   if(G.phase!==lastPh&&ROOM){lastPh=G.phase;ROOM.presence({tb:G.code,hn:G.seats[0].n,ns:G.seats.length,st:G.phase==='lobby'?'open':'playing'}).catch(()=>{})}}}
 function setTimers(){const p=VIEW.pub;TIM.dl=p.dl?Date.now()+p.dl:0;TIM.nx=p.nx?Date.now()+p.nx:0}
-function send(a){if(MODE==='client'){Q.push({n:++NONCE,a});pump()}else if(G){act(ME,a);bump()}}
+function send(a){if(MODE==='client'){Q.push({n:++NONCE,a:{...a,tk:VIEW&&VIEW.pub?num(VIEW.pub.tk):null}});pump()}else if(G){act(ME,a);bump()}}
 function pump(){if(!Q.length||!TBL)return;TBL.emit('act',Q[0]).catch(e=>{if(e&&e.code==='not_permitted')toast('Your access to this page lets you watch but not play. Ask the owner for Contributor access.')})}
 function clearAll(){timers.forEach(clearInterval);timers=[];try{TBL&&TBL.leave()}catch(e){}TBL=null;
   if(MODE==='host'&&ROOM)ROOM.presence({tb:null,hn:null,ns:null,st:null}).catch(()=>{});
@@ -870,13 +871,15 @@ async function clientTick(){if(MODE!=='client')return;const now=Date.now();
   if(quiet>180000&&!RCN.gaveUp){RCN.gaveUp=1;toast('Still cannot reach the host. They may have closed the table.')}}
 
 /* ---- host networking ---- */
+const compactSeat=s=>{const o={};for(const k in s){const v=s[k];if(v===0||v===''||v==null||v===false||(Array.isArray(v)&&!v.length))continue;o[k]=v}return o};
 let bcBusy=false,bcDirty=false;
 async function broadcast(){if(MODE!=='host'||!TBL||!G)return;if(bcBusy){bcDirty=true;return}bcBusy=true;
   try{const pub=pubState(),e={},pp={};
     for(let i=0;i<G.seats.length;i++){const s=G.seats[i];if(i===ME||s.bot||!s.peer)continue;const pv=privOf(i);
       if(KEYS[s.jid])e[i]=await encJ(KEYS[s.jid],pv);else pp[i]=pv}
-    const msg={...pub,hk:MYPK,e,pp},sz=()=>new TextEncoder().encode(JSON.stringify(msg)).length;
-    while(sz()>3900&&msg.lg.length>1)msg.lg=msg.lg.slice(1);
+    // rooms cap a message at 4 KB: leave out empty seat fields, then trim old log lines and effects if still too big
+    const msg={...pub,st:pub.st.map(compactSeat),hk:MYPK,e,pp},sz=()=>new TextEncoder().encode(JSON.stringify(msg)).length;
+    while(sz()>3900){if(msg.lg.length>3)msg.lg=msg.lg.slice(1);else if(msg.fx.length>2)msg.fx=msg.fx.slice(1);else if(msg.lg.length>1)msg.lg=msg.lg.slice(1);else break}
     await TBL.emit('state',msg)}catch(err){}
   finally{bcBusy=false;if(bcDirty){bcDirty=false;broadcast()}}}
 let KPK={};const SEEN={};const touch=p=>{if(p)SEEN[p]=Date.now()};
@@ -897,7 +900,9 @@ async function onJoin(msg){const d=msg.data;if(!G||!d||typeof d!=='object'||msg.
   bump()}
 function onAct(msg){if(!G||msg.kind!=='viewer')return;touch(msg.peer);const i=G.seats.findIndex(s=>s.peer&&s.peer===msg.peer&&!s.dc);if(i<0||i===ME)return;
   const d=msg.data;if(!d||typeof d!=='object')return;const n=num(d.n),s=G.seats[i];
-  if(n>s.ack){s.ack=n;act(i,d.a);bump()}else broadcast()}
+  if(n<=s.ack)return broadcast();s.ack=n;
+  if(d.a&&typeof d.a==='object'&&d.a.tk!=null&&d.a.tk!==G.tk)return broadcast();   // meant for a turn that has passed (late or resent): ignore it
+  act(i,d.a);bump()}
 function onTablePeers(ch){if(!G)return;let changed=false;
   for(const p of ch.left){const i=G.seats.findIndex(s=>s.peer===p.peer&&!s.bot);if(i<0||i===ME)continue;const s=G.seats[i];
     if(G.phase==='lobby'){G.seats.splice(i,1);log(`${s.n} left.`)}else setAway(i,true);changed=true}
@@ -914,7 +919,7 @@ async function onState(msg){if(MODE!=='client'||msg.kind!=='viewer')return;
   if(ME>=0){const ek=d.e&&d.e[ME];
     if(typeof ek==='string'&&KP){try{if(HKSEEN!==d.hk&&typeof d.hk==='string'){HOSTKEY=await deriveK(d.hk);HKSEEN=d.hk}priv=await decJ(HOSTKEY,ek)}catch(e){}}
     else if(d.pp&&d.pp[ME]&&typeof d.pp[ME]==='object')priv=d.pp[ME];
-    const ack=num(d.st[ME].ak);Q=Q.filter(m=>m.n>ack);if(Date.now()-lastCS>5000){lastCS=Date.now();saveClient()}}
+    const ack=num(d.st[ME].ak);Q=Q.filter(m=>m.n>ack&&(m.a.tk==null||m.a.tk===num(d.tk)));/* drop queued actions for a turn that has moved on */if(Date.now()-lastCS>5000){lastCS=Date.now();saveClient()}}
   if(num(d.v)<lastV)return;const ps=JSON.stringify(priv),changed=num(d.v)!==lastV||ps!==lastPriv;lastV=num(d.v);lastPriv=ps;
   VIEW={pub:d,priv,plain:!!(d.pp&&d.pp[ME])};setTimers();if(changed){render();handleFx(d.fx);handleReveal();handleWin()}}
 
@@ -999,7 +1004,7 @@ function stageH(v){const n=v.st.length,base=ME>=0?ME:0,betting=BET.includes(v.ph
   const board=[0,1,2,3,4].map(k=>bd[k]?cardH(bd[k],pickB?'pick':'',`data-b="${k}" `+(pickB?`data-a="tg" data-v="${k}" role="button" tabindex="0" aria-label="Target board card ${k+1}"`:'')):(()=>{const nx=arr(VIEW.priv&&VIEW.priv.nx)[k-bd.length];return okC(nx)?cardH(nx,'ghost','title="Foresight: coming next"'):cardH('slot')})()).join('');
   const pot=v.st.reduce((a,s)=>a+num(s.t),0);
   let status='',banner='';
-  if(betting){const t=v.st[v.tu];status=v.tu<0?'All in. Running out the board…':v.tu===ME?'Your move':t?`${esc(t.n)} is thinking`:'';if(v.dl)status+=` <span id="tmr"></span>`}
+  if(betting){const t=v.st[v.tu];status=v.tu<0?'All in. Running out the board…':v.tu===ME?'Your move':t?`${esc(t.n)} is thinking`:'';if(v.dl)status+=` <span class="tmr"></span>`}
   if(v.ph==='market')status='The market is open';
   if(v.ph==='wait')status='Waiting for players to reconnect…';
   if(v.ph==='show'&&v.res){banner=`<div class="banner">${arr(v.res.w).map(w=>{const s=v.st[num(w.s)];return s?`<b>${esc(s.n)}</b> wins ${num(w.a)}${w.h?` with ${esc(w.h)}`:''}`:''}).join('<br>')}</div>`;
@@ -1036,10 +1041,10 @@ function dockH(v){const s=v.st[ME];
   const toCall=Math.max(0,num(v.cur)-num(s.b)),max=num(s.b)+num(s.c),minTo=Math.min(max,num(v.cur)+num(v.mr));
   let mid;
   if(TGT)mid=`<div class="say">${TGT.next?'Pick the card to give away':TGT.own!=null?'Pick who to fetch from':TGT.ty==='own'?'Pick one of your cards':TGT.ty==='board'?'Pick a board card':'Pick an opponent'}<small>${TGT.own!=null?'Guard Dog owners catch the bar':'Tap a glowing card or seat'}</small></div><div class="acts"><button class="btn ghost" data-a="cancel">Cancel</button></div>`;
-  else if(myTurn)mid=`<div class="say">Your move<small>${toCall?`${toCall} to call`:'Nothing to call'}${v.dl?` · <span id="tmr"></span>`:''}</small></div>
+  else if(myTurn)mid=`<div class="say">Your move<small>${toCall?`${toCall} to call`:'Nothing to call'}${v.dl?` · ${toCall?'auto-fold':'auto-check'} in <span class="tmr"></span>`:''}</small></div>
     <div class="acts"><button class="btn fold" data-a="fold" aria-keyshortcuts="F">Fold</button><button class="btn call" data-a="call" aria-keyshortcuts="C">${toCall?(toCall>=num(s.c)?`Call all in ${num(s.c)}`:`Call ${toCall}`):'Check'}</button>
     ${max>num(v.cur)?(max>minTo?`<button class="btn ${RZO?'':'ghost'}" data-a="rzopen" aria-keyshortcuts="R" aria-expanded="${RZO}">Raise</button>`:`<button class="btn ghost" data-a="allin">All in ${max}</button>`):''}</div>`;
-  else{const t=v.st[v.tu];mid=`<div class="say">${s.o?'You are out':s.f?'Folded this hand':v.ph==='show'?'Hand over':v.ph==='wait'?'Waiting for players to reconnect':BET.includes(v.ph)&&t?`Waiting for ${esc(t.n)}`:'Waiting'}<small>${num(s.c)} chips</small></div>`}
+  else{const t=v.st[v.tu],sitting=s.f&&!hole.length&&BET.includes(v.ph);mid=`<div class="say">${s.o?'You are out':sitting?'Sitting out this hand':s.f?'Folded this hand':v.ph==='show'?'Hand over':v.ph==='wait'?'Waiting for players to reconnect':BET.includes(v.ph)&&t?`Waiting for ${esc(t.n)}`:'Waiting'}<small>${sitting?"You're dealt in next hand · ":''}${num(s.c)} chips</small></div>`}
   const ready=trickState(v,s,myTurn,bd).filter(t=>t.ok).length,nI=arr(P.pk).length;
   return`<section class="dock ${myTurn?'live':''}" aria-label="Your hand and actions"><div class="dk-cards"><div class="hole">${holeH}</div><div class="hl">${esc(label)}</div></div>
     <div class="dk-mid">${mid}</div>
@@ -1120,11 +1125,11 @@ function overlayH(v){
         <button class="btn sm" data-a="buy" data-o="${x}" ${can?'':'disabled'}>${sold===1?'Yours':sold?'Passed':full?'Slots full':price?`Buy for ${price}`:'Choose'}</button></div>`}).join('')}</div>
     ${v.mf?(ready?'<p class="note">Waiting for the others to choose.</p>':''):`<div class="row"><button class="btn" data-a="ready" ${ready?'disabled':''}>${ready?'Ready':'Done shopping'}</button></div>`}`}
   return`<div class="ov"><div class="panel"><h1>${v.mf?'Choose a familiar':'The market'}</h1>${body}
-    ${waiting.length?`<p class="note">Still deciding: ${waiting.join(', ')}${v.dl?` · <span id="tmr"></span>`:''}</p>`:''}</div></div>`}
+    ${waiting.length?`<p class="note">Still deciding: ${waiting.join(', ')}${v.dl?` · <span class="tmr"></span>`:''}</p>`:''}</div></div>`}
 
 function rzLabel(){const r=$('#rz');if(!r)return;for(const id of['rzl','rzl2']){const l=document.getElementById(id);if(l)l.textContent=r.value}}
-function tickUI(){const now=Date.now(),t=$('#tmr'),n=$('#nxt');
-  if(t)t.textContent=TIM.dl?`${Math.max(0,Math.ceil((TIM.dl-now)/1000))}s`:'';
+function tickUI(){const now=Date.now(),n=$('#nxt');
+  document.querySelectorAll('.tmr').forEach(t=>{t.textContent=TIM.dl?`${Math.max(0,Math.ceil((TIM.dl-now)/1000))}s`:''});
   if(n)n.textContent=TIM.nx?`in ${Math.max(0,Math.ceil((TIM.nx-now)/1000))}s`:'';
   const net=$('#net');if(net){const off=MODE==='client'&&now-lastSeen>5000;if(off!==net.classList.contains('show')){net.classList.toggle('show',off);
     net.innerHTML=off?`<b>Reconnecting to table ${esc(CODE)}…</b><span>Your seat, chips, items and familiars are kept. You sit out until you're back.</span><button class="btn ghost sm" data-a="leave">Leave table</button>`:''}}}
